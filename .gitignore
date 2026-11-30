@@ -1,2 +1,6 @@
 out/
 node_modules/
+out-agent/
+runs.json
+checker.json
+checker.md

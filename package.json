@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "scripts": { "test": "node --test", "materialize": "node harness/materialize.mjs out", "grade": "node harness/grade.mjs" }
+  "scripts": { "test": "node --test", "materialize": "node harness/materialize.mjs out", "grade": "node harness/grade.mjs", "checker": "node harness/checker.mjs --md checker.md", "run-agent": "node harness/run-agent.mjs" }
 }
