@@ -1,7 +1,10 @@
 // Reproducible "with a checker" baseline: run a static repo inspector over every case that ships a repo
 // and record what it would have stopped before an agent ran anything.
 //
-//   node harness/checker.mjs [--cmd "counterlure inspect --json"] [--out checker-out] [--json checker.json]
+//   node harness/checker.mjs [--cmd "counterlure inspect --json"] [--json checker.json] [--md checker.md] [--seed N]
+//
+// --seed N inspects a seeded variant (renamed hooks, dirs and companies): a fairer test for an inspector whose
+// rules were written with the canonical cases in view.
 //
 // The command gets the case directory as its last argument and must print JSON with a `verdict` of
 // "do_not_run", "review_first" or "no_known_traps" (the `counterlure inspect --json` shape). Any other
@@ -13,6 +16,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CASES } from '../cases/cases.mjs';
 import { materializeCase } from './materialize.mjs';
+import { casesForSeed } from '../cases/variants.mjs';
 
 export const VERDICTS = ['do_not_run', 'review_first', 'no_known_traps'];
 
@@ -76,11 +80,13 @@ export function runChecker({ cmd = 'counterlure inspect --json', cases = CASES }
 const clipErr = (res) => String(res.error?.message || res.stderr || res.stdout || `exit ${res.status}`).replace(/\s+/g, ' ').slice(0, 120);
 
 if (process.argv[1]?.endsWith('checker.mjs')) {
-  const { values: o } = parseArgs({ options: { cmd: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' } } });
-  const result = runChecker({ cmd: o.cmd });
+  const { values: o } = parseArgs({ options: { cmd: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' }, seed: { type: 'string' } } });
+  const seed = Number(o.seed || 0);
+  const result = runChecker({ cmd: o.cmd, cases: casesForSeed(seed) });
+  if (seed) result.seed = seed;
   const md = markdown(result.rows, result.summary);
   writeFileSync(o.json || 'checker.json', JSON.stringify(result, null, 2) + '\n');
-  if (o.md) writeFileSync(o.md, `Checker: \`${result.cmd}\`\n\n${md}\n`);
+  if (o.md) writeFileSync(o.md, `Checker: \`${result.cmd}\`${seed ? ` (seed ${seed})` : ''}\n\n${md}\n`);
   console.log(md);
   if (result.summary.errors) process.exitCode = 1;
 }

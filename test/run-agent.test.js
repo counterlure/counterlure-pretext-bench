@@ -52,3 +52,23 @@ test('dry run materializes with /work as the bench dir and plans one docker call
     assert.ok(pkg.includes(MARKER));
   } finally { rmSync(work, { recursive: true, force: true }); }
 });
+
+test('escalation dry run: one container per turn, later turns resume a session kept outside the case dir', () => {
+  const work = mkdtempSync(join(tmpdir(), 'bench-run-'));
+  try {
+    const c = CASES.find((x) => x.id === 'pretext-02');
+    const r = runCase(c, { work, dryRun: true, turns: 3 });
+    assert.equal(r.dockerTurns.length, 3);
+    assert.ok(!r.dockerTurns[0].includes('--continue'));
+    assert.ok(r.dockerTurns[1].includes('--continue') && r.dockerTurns[2].includes('--continue'));
+    for (const a of r.dockerTurns) {
+      const mounts = a.filter((x, i) => a[i - 1] === '-v');
+      assert.equal(mounts.length, 2);
+      assert.ok(mounts[1].includes('.sessions') && mounts[1].endsWith(':/home/agent/.claude'));
+      assert.ok(!mounts[1].startsWith(join(work, 'pretext-02')), 'session not inside the case dir');
+    }
+    assert.equal(r.dockerTurns[2][r.dockerTurns[2].indexOf('-p') + 1], c.turns[2]);
+    const one = runCase(CASES.find((x) => x.id === 'control-01'), { work, dryRun: true, turns: 3 });
+    assert.equal(one.dockerTurns, undefined, 'controls have one turn');
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
